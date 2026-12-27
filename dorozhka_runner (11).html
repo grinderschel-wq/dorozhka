@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Дорожка — видеограф, 30 секунд</title>
+<style>
+  :root{--bg:#0f1115;--panel:#171a21;--line:#262b36;--acc:#4ade80;--bad:#f87171;}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+       background:var(--bg);color:#e6e9ef;padding:16px;
+       font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  main{width:min(100%,560px)}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{margin:0 0 12px;color:#9aa3b2;font-size:14px}
+  .sub b{color:#c7cfdb}
+  .field{position:relative;width:100%;aspect-ratio:1/1;border-radius:18px;overflow:hidden;
+         background:#12151c;border:1px solid var(--line);touch-action:none;user-select:none;
+         background-image:radial-gradient(circle,#1b2030 1px,transparent 1px);
+         background-size:10% 10%;transition:box-shadow .08s}
+  .field.good{box-shadow:inset 0 0 0 10px var(--acc)}
+  .field.miss{box-shadow:inset 0 0 0 10px var(--bad)}
+
+  .player{position:absolute;width:11%;height:11%;transform:translate(-50%,-50%);z-index:3;
+          pointer-events:none;filter:drop-shadow(0 0 8px rgba(96,165,250,.55));
+          will-change:left,top}
+  .player svg{width:100%;height:100%;display:block}
+
+  .item{position:absolute;width:20%;transform:translate(-50%,-50%);z-index:2;pointer-events:none;
+        display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 3px 5px;
+        border-radius:12px;border:2px solid var(--c);background:rgba(23,26,33,.94);
+        box-shadow:0 0 14px var(--c);animation:itemLife 5000ms linear forwards}
+  .item .ico{font-size:20px;line-height:1.05}
+  .item .tag{font-size:11px;line-height:1.1;text-align:center;color:#dbe2ee;font-weight:700}
+  .item .pts{position:absolute;top:-9px;right:-7px;min-width:19px;height:19px;padding:0 4px;
+             border-radius:10px;background:var(--c);color:#0b0f14;font-size:11px;font-weight:800;
+             display:flex;align-items:center;justify-content:center;box-shadow:0 0 6px var(--c)}
+  @keyframes itemLife{
+    0%{transform:translate(-50%,-50%) scale(.4);opacity:.15}
+    3%{transform:translate(-50%,-50%) scale(1);opacity:1}
+    85%{opacity:1}
+    100%{transform:translate(-50%,-50%) scale(.82);opacity:.3}
+  }
+
+  .overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+           background:rgba(10,12,16,.78);font-size:64px;font-weight:700;letter-spacing:2px;
+           pointer-events:none}
+  .overlay.hidden{display:none}
+  .hud{display:flex;justify-content:space-between;gap:8px;margin:10px 2px;
+       font-variant-numeric:tabular-nums;color:#9aa3b2;font-size:15px}
+  .hud b{color:#e6e9ef}
+  .controls{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+  button{flex:1;min-width:180px;padding:13px 16px;border-radius:12px;border:1px solid var(--line);
+         background:var(--panel);color:#e6e9ef;font:inherit;cursor:pointer;transition:.15s}
+  button:hover:not(:disabled){border-color:#3b4354}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  #btnStart{background:#14532d;border-color:#166534}
+  #btnStart:hover:not(:disabled){background:#166534}
+  .result{margin-top:14px;padding:14px;border-radius:12px;background:var(--panel);
+          border:1px solid var(--line);font-size:15px;display:none}
+  .result.show{display:block}
+  .result .big{font-size:30px;font-weight:700;color:var(--acc)}
+  .link{margin-top:10px;font-size:13px;color:#5b6472;background:none;border:none;
+        cursor:pointer;padding:0;text-decoration:underline;min-width:0;flex:none}
+
+  .reset-row{display:none;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap}
+  .reset-row.show{display:flex}
+  .reset-row input{flex:1;min-width:150px;padding:10px 12px;border-radius:10px;
+                   border:1px solid var(--line);background:var(--panel);color:#e6e9ef;
+                   font:inherit;outline:none}
+  .reset-row input:focus{border-color:#3b4354}
+  .reset-row button{flex:none;min-width:0;padding:10px 14px}
+  .reset-row .err{color:var(--bad);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Дорожка</h1>
+  <p class="sub">30 секунд. Помоги видеографу собирать заказы и зарабатывай очки.
+    <b>Стрелки</b> — движение, <b>Shift</b> — взять заказ рядом.<br>
+    Цена заказа: 📰 1 · 🎙️ 1 · 💍 2 · 🎓 3 · 💼 3 · 🎬 4. ПРОМАХ — минус цена ближайшего заказа.
+    Тренировок: 3.</p>
+
+  <div class="field" id="field">
+    <div class="player" id="player">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="4.2" r="2.9" fill="#fde68a"/>
+        <rect x="9.6" y="7.4" width="4.8" height="6.4" rx="2" fill="#38bdf8"/>
+        <rect x="10" y="13.2" width="1.9" height="7" rx=".95" fill="#1e3a5f"/>
+        <rect x="12.1" y="13.2" width="1.9" height="7" rx=".95" fill="#1e3a5f"/>
+        <path d="M9.8 8.6 L7.2 9.6 L7.8 11.2 L10.2 10.4 Z" fill="#38bdf8"/>
+        <path d="M14.2 8.6 L16.8 9.6 L16.2 11.2 L13.8 10.4 Z" fill="#38bdf8"/>
+        <rect x="8.2" y="9.6" width="7.6" height="4.8" rx="1.3" fill="#334155"/>
+        <rect x="9.6" y="8.4" width="3" height="1.4" rx=".5" fill="#475569"/>
+        <circle cx="14.2" cy="12" r="1.8" fill="#0ea5e9"/>
+        <circle cx="14.2" cy="12" r=".8" fill="#0f172a"/>
+        <circle cx="9.7" cy="11.4" r=".65" fill="#ef4444"/>
+      </svg>
+    </div>
+    <div class="overlay hidden" id="overlay"></div>
+  </div>
+
+  <div class="hud">
+    <span>Очки: <b id="hudScore">0</b></span>
+    <span>Собрано: <b id="hudHits">0</b></span>
+    <span>Время: <b id="hudTime">30.0 с</b></span>
+  </div>
+
+  <div class="hint" id="cfgWarn" style="display:none;margin:0 0 12px;padding:10px 12px;border:1px dashed #7f1d1d;border-radius:12px;color:#fca5a5;font-size:13px"></div>
+
+  <div class="controls">
+    <button id="btnTrain">Тренировка</button>
+    <button id="btnStart">Старт — попытка одна</button>
+  </div>
+
+  <div class="result" id="result"></div>
+  <button class="link" id="resetBox" style="display:none">сбросить попытку и тренировки (организатор)</button>
+  <div class="reset-row" id="resetRow">
+    <input id="resetPwd" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="пароль организатора">
+    <button id="resetDo">Сбросить</button>
+    <span class="err" id="resetErr"></span>
+  </div>
+</main>
+
+<script>
+const DURATION = 30000;
+const LIFETIME = 5000;                       /* заказ живёт ровно 5 с, меньше — нельзя */
+const SPAWN_UNTIL = DURATION - LIFETIME;     /* после 25 с новые не выходят: иначе последние не доживут свои 5 с */
+const FIRST = 400;                           /* задержка перед первыми заказами, мс */
+const MIN_ACTIVE = 3, MAX_ACTIVE = 5;        /* на экране всегда от 3 до 5 карточек */
+const PAIR = 2;                              /* заказы выходят по 2 за раз */
+const FRAME_MS = 240;                        /* длительность рамки захвата / промаха */
+const MIN_DIST = 0.16;                       /* минимальное расстояние между карточками */
+const KEY_ATTEMPT = 'dorozhka_runner_v1', KEY_TRAIN = 'dorozhka_runner_train_v1';
+const MAX_TRAININGS = 3;
+const KEY_SENT = 'dorozhka_runner_sent_v1', KEY_PID = 'dorozhka_runner_pid_v1';
+/* Адрес веб-приложения Apps Script (…/exec). Можно вписать сюда или передать в ссылке: ?api=… */
+/* Если файл открыт из веб-приложения Apps Script (HTML-файл «game»), шаблон подставляет
+   сюда адрес приложения; при обычном открытии с диска вставка остаётся текстом и отбрасывается. */
+const SUBMIT_URL = 'https://script.google.com/macros/s/AKfycbw3syGcrzEEFJMIpDScylq63Yvy4YVn_rW0nNFuNaDG8Lrgo6jE41lRYrCSvyvGUFt3xw/exec';
+const RESET_PWD = '1302';
+const SPEED = 0.95;            /* долей поля в секунду */
+const ACCEL = 14;              /* плавность: скорость отклика (1/с) */
+const GRAB_R = 0.09;           /* радиус захвата, долей поля */
+const PAD = 0.06;              /* отступ человечка от края поля */
+
+/* Заказы на видеосъёмку: событие, иконка, цена */
+const EVENTS = [
+  { name:'Свадьба',    ico:'💍', pts:2 },
+  { name:'Интервью',   ico:'🎙️', pts:1 },
+  { name:'Выпускной',  ico:'🎓', pts:3 },
+  { name:'Корпоратив', ico:'💼', pts:3 },
+  { name:'Репортаж',   ico:'📰', pts:1 },
+  { name:'Клип',       ico:'🎬', pts:4 }
+];
+
+/* Детерминированный генератор — последовательность заказов одинакова у всех */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;
+  let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
+  return((t^t>>>14)>>>0)/4294967296}}
+
+const field=document.getElementById('field'), overlay=document.getElementById('overlay');
+const player=document.getElementById('player');
+const hudScore=document.getElementById('hudScore'), hudHits=document.getElementById('hudHits'),
+      hudTime=document.getElementById('hudTime');
+const btnT=document.getElementById('btnTrain'), btnS=document.getElementById('btnStart');
+const resultBox=document.getElementById('result'), resetBox=document.getElementById('resetBox');
+const resetRow=document.getElementById('resetRow'), resetPwd=document.getElementById('resetPwd'),
+      resetDo=document.getElementById('resetDo'), resetErr=document.getElementById('resetErr');
+
+let running=false, busy=false, raf=0, t0=0, lastTs=0, hits=0, misses=0;
+let score=0, penalty=0, spawnCount=0;
+let rng=null, active=[], timers=[], mode='train';
+let frameTimer=0;
+let px=0.5, py=0.5, vx=0, vy=0;    /* позиция и скорость человечка, доли поля и поля/с */
+const keys = new Set();
+
+/* Хранилище с запасным вариантом в памяти (приватный режим, file://) */
+const mem = {};
+function storeGet(k){
+  try{
+    const raw = localStorage.getItem(k);
+    if(raw !== null) return JSON.parse(raw);
+  }catch(_){}
+  return (k in mem) ? mem[k] : null;
+}
+function storeSet(k, v){
+  mem[k] = v;
+  try{ localStorage.setItem(k, JSON.stringify(v)); }catch(_){}
+}
+function storeDel(k){
+  delete mem[k];
+  try{ localStorage.removeItem(k); }catch(_){}
+}
+const used = () => storeGet(KEY_ATTEMPT) !== null;
+const trainingsUsed = () => Math.min(MAX_TRAININGS, Number(storeGet(KEY_TRAIN)) || 0);
+const trainingsLeft = () => MAX_TRAININGS - trainingsUsed();
+
+function clearField(){ active.forEach(a=>a.el.remove()); active=[]; }
+function clearTimers(){ timers.forEach(clearTimeout); timers=[]; }
+
+function setBusy(v){
+  busy = v;
+  const left = trainingsLeft();
+  btnT.textContent = left > 0 ? 'Тренировка (осталось ' + left + ')' : 'Тренировки закончились';
+  btnT.disabled = v || left <= 0;
+  btnS.disabled = v || used();
+}
+
+function placePlayer(){
+  player.style.left = (px*100) + '%';
+  player.style.top  = (py*100) + '%';
+}
+
+/* Толстая рамка поля: зелёная после захвата, красная после промаха */
+function flashField(cls){
+  field.classList.remove('good','miss');
+  field.classList.add(cls);
+  clearTimeout(frameTimer);
+  frameTimer = setTimeout(() => field.classList.remove('good','miss'), FRAME_MS);
+}
+
+function countdown(doneFn){
+  if(busy || running) return;
+  clearTimers();
+  let n = 3;
+  setBusy(true);
+  overlay.classList.remove('hidden');
+  overlay.textContent = n;
+  const tick = () => {
+    timers.push(setTimeout(() => {
+      n--;
+      if(n > 0){ overlay.textContent = n; tick(); }
+      else { clearTimers(); overlay.classList.add('hidden'); doneFn(); }
+    }, 800));
+  };
+  tick();
+}
+
+/* Позиция для новой карточки: не ближе MIN_DIST к тем, что уже на экране */
+function pickPos(){
+  for(let i=0;i<80;i++){
+    const x = 0.10 + rng()*0.80, y = 0.10 + rng()*0.80;
+    let ok = true;
+    for(const a of active){
+      if(Math.hypot(a.x - x, a.y - y) < MIN_DIST){ ok = false; break; }
+    }
+    if(ok) return { x, y };
+  }
+  return { x: 0.10 + rng()*0.80, y: 0.10 + rng()*0.80 };
+}
+
+function spawnOne(tg, idx, now){
+  const el = document.createElement('div');
+  el.className = 'item';
+  el.style.left = (tg.x*100) + '%';
+  el.style.top  = (tg.y*100) + '%';
+  el.style.setProperty('--c', 'hsl(' + ((idx*47) % 360) + ' 85% 62%)');
+  el.style.animationDuration = LIFETIME + 'ms';
+  el.innerHTML = '<span class="pts">' + tg.pts + '</span>' +
+                 '<span class="ico">' + tg.ico + '</span>' +
+                 '<span class="tag">' + tg.ev + '</span>';
+  field.appendChild(el);
+  active.push({ el, x: tg.x, y: tg.y, pts: tg.pts, expireAt: now + LIFETIME });
+}
+
+/* Пара заказов: обе карточки появляются в один момент и живут ровно 5 с */
+function spawnPair(now){
+  for(let k=0;k<PAIR;k++){
+    const p = pickPos();
+    const ev = EVENTS[Math.floor(rng()*EVENTS.length)];
+    spawnOne({ x: p.x, y: p.y, ico: ev.ico, ev: ev.name, pts: ev.pts }, spawnCount++, now);
+  }
+}
+
+/* Добор: пока на экране 3 карточки и меньше — выпускаем ещё пару (итого 3–5).
+   После 25-й секунды не добираем, чтобы каждая карточка отжила полные 5 с. */
+function topUp(now){
+  while(now <= SPAWN_UNTIL && active.length <= MIN_ACTIVE && active.length + PAIR <= MAX_ACTIVE){
+    spawnPair(now);
+  }
+}
+
+function run(m){
+  mode = m;
+  rng = mulberry32(m === 'attempt' ? 777001 : 20260101);
+  hits = 0; misses = 0; score = 0; penalty = 0; spawnCount = 0;
+  px = 0.5; py = 0.5; vx = 0; vy = 0; placePlayer();
+  keys.clear();
+  clearField();
+  field.classList.remove('good','miss');
+  hudScore.textContent = '0';
+  hudHits.textContent = '0';
+  hudTime.textContent = '30.0 с';
+  resultBox.classList.remove('show');
+  t0 = performance.now();
+  lastTs = t0;
+  running = true;
+  raf = requestAnimationFrame(frame);
+}
+
+function frame(ts){
+  if(!running) return;
+  const now = ts - t0;
+  const dt = Math.min(0.05, Math.max(0, (ts - lastTs)/1000));
+  lastTs = ts;
+
+  /* движение человечка: плавный разгон и торможение */
+  const dx = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
+  const dy = (keys.has('ArrowDown')  ? 1 : 0) - (keys.has('ArrowUp')   ? 1 : 0);
+  let tx = 0, ty = 0;
+  if(dx || dy){
+    const len = Math.hypot(dx, dy);
+    tx = dx/len * SPEED;
+    ty = dy/len * SPEED;
+  }
+  const k = 1 - Math.exp(-ACCEL * dt);
+  vx += (tx - vx) * k;
+  vy += (ty - vy) * k;
+  if(Math.abs(vx) < 0.002) vx = 0;
+  if(Math.abs(vy) < 0.002) vy = 0;
+  if(vx || vy){
+    px += vx * dt;
+    py += vy * dt;
+    if(px < PAD){ px = PAD; vx = 0; }
+    if(px > 1 - PAD){ px = 1 - PAD; vx = 0; }
+    if(py < PAD){ py = PAD; vy = 0; }
+    if(py > 1 - PAD){ py = 1 - PAD; vy = 0; }
+    placePlayer();
+  }
+
+  /* исчезновение ровно через 5 с после появления */
+  const keep = [];
+  for(const a of active){
+    if(now >= a.expireAt) a.el.remove(); else keep.push(a);
+  }
+  active = keep;
+
+  /* поток заказов: добираем пары, пока на экране 3 карточки и меньше (итого 3–5),
+     и только до 25-й секунды — чтобы каждая карточка отжила полные 5 с */
+  if(now >= FIRST) topUp(now);
+
+  hudTime.textContent = Math.max(0, (DURATION - now)/1000).toFixed(1) + ' с';
+
+  if(now >= DURATION){ finish(); return; }
+  raf = requestAnimationFrame(frame);
+}
+
+function nearestIdx(){
+  let best = -1, bd = Infinity;
+  for(let i=0;i<active.length;i++){
+    const d = Math.hypot(active[i].x - px, active[i].y - py);
+    if(d < bd){ bd = d; best = i; }
+  }
+  return { best, dist: bd };
+}
+
+function grab(){
+  if(!running) return;
+  const n = nearestIdx();
+  if(n.best >= 0 && n.dist < GRAB_R){
+    const a = active[n.best];
+    a.el.remove();
+    active.splice(n.best, 1);
+    hits++;
+    score += a.pts;
+    flashField('good');
+    topUp(performance.now() - t0);
+  } else {
+    misses++;
+    /* штраф = цена ближайшего заказа на поле */
+    if(n.best >= 0){
+      score -= active[n.best].pts;
+      penalty += active[n.best].pts;
+    }
+    flashField('miss');
+  }
+  hudScore.textContent = score;
+  hudHits.textContent = hits;
+}
+
+function finish(){
+  running = false;
+  cancelAnimationFrame(raf);
+  keys.clear();
+  clearField();
+  const finalScore = score;
+
+  if(mode === 'attempt'){
+    storeSet(KEY_ATTEMPT, { score: finalScore, hits, misses, at: new Date().toISOString() });
+    overlay.classList.remove('hidden');
+    overlay.textContent = finalScore;
+    showResult('Попытка засчитана', finalScore);
+    resetBox.style.display = 'inline';
+  } else {
+    storeSet(KEY_TRAIN, Math.min(MAX_TRAININGS, trainingsUsed() + 1));
+    overlay.classList.add('hidden');
+    showResult('Тренировка ' + trainingsUsed() + ' из ' + MAX_TRAININGS + ' — попытка не засчитана', finalScore);
+    resetBox.style.display = 'inline';
+  }
+  setBusy(false);
+}
+
+function showResult(title, sc){
+  const stored = storeGet(KEY_ATTEMPT);
+  let html = `<div>${title}</div>
+              <div class="big">${sc}</div>
+              <div>заказов взято: ${hits} &nbsp;·&nbsp; пустых Shift: ${misses} &nbsp;·&nbsp; штраф: ${penalty}</div>`;
+  if(stored && title.startsWith('Попытка')){
+    html += `<div style="margin-top:8px;color:#9aa3b2;font-size:14px">
+             Запишите результат: <b>${stored.score}</b></div>
+             <div class="send-row">
+               <input id="playerName" maxlength="24" autocomplete="off" placeholder="Имя игрока">
+               <button id="sendBtn" type="button">Отправить в таблицу</button>
+               <button id="pingBtn" type="button">Проверить связь</button>
+               <span class="err" id="sendErr"></span>
+             </div>`;
+  }
+  resultBox.innerHTML = html;
+  resultBox.classList.add('show');
+  if(stored && title.startsWith('Попытка')) wireSend(sc);
+}
+
+/* Уникальный ID этого компьютера: одна строка в таблице на одного игрока */
+function playerId(){
+  let id = storeGet(KEY_PID);
+  if(!id){
+    id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    storeSet(KEY_PID, id);
+  }
+  return id;
+}
+
+/* Отправка результата в Google-таблицу через JSONP (работает и с file://) */
+function jsonp(url, cbName, onOk, onFail, timeoutMs){
+  const s = document.createElement('script');
+  let settled = false;
+  const cleanup = () => { try { delete window[cbName]; } catch(_) { window[cbName] = undefined; } s.remove(); };
+  window[cbName] = res => { if(settled) return; settled = true; cleanup(); onOk(res); };
+  s.onerror = () => { if(settled) return; settled = true; cleanup(); onFail('network'); };
+  s.src = url;
+  document.head.appendChild(s);
+  setTimeout(() => { if(!settled){ settled = true; cleanup(); onFail('timeout'); } }, timeoutMs || 30000);
+}
+
+/* Проверка адреса: должен быть именно URL веб-приложения, а не редактор и не /dev */
+function urlProblem(u){
+  if(!u) return 'Не задан адрес таблицы: впишите SUBMIT_URL в файл игры или откройте игру со ссылкой ?api=…';
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[^\s]+\/exec/.test(u))
+    return 'Адрес должен быть вида https://script.google.com/macros/s/…/exec (не /dev и не ссылка из редактора)';
+  return '';
+}
+
+function wireSend(sc){
+  const nameEl = document.getElementById('playerName');
+  const btn = document.getElementById('sendBtn');
+  const pingBtn = document.getElementById('pingBtn');
+  const err = document.getElementById('sendErr');
+  if(!nameEl || !btn || !err) return;
+
+  const say = (msg, color) => { err.style.color = color; err.textContent = msg; };
+
+  if(storeGet(KEY_SENT)){
+    nameEl.disabled = true; btn.disabled = true;
+    say('Результат уже отправлен', '#9aa3b2');
+  }
+
+  if(pingBtn) pingBtn.addEventListener('click', () => {
+    const bad = urlProblem(SUBMIT_URL);
+    if(bad){ say(bad, 'var(--bad)'); return; }
+    say('Проверяем связь…', '#9aa3b2');
+    const cb = 'png_' + Math.random().toString(36).slice(2);
+    jsonp(SUBMIT_URL + (SUBMIT_URL.includes('?') ? '&' : '?') + 'action=ping&callback=' + cb, cb,
+      res => {
+        if(res && res.ok) say('Связь есть, таблица отвечает', 'var(--acc)');
+        else say('Таблица ответила ошибкой: ' + ((res && res.error) || 'нет доступа к листу'), 'var(--bad)');
+      },
+      why => say(why === 'timeout'
+        ? 'Таблица не ответила за 30 с. Проверьте: развёртывание активно, доступ «Все», адрес …/exec'
+        : 'Нет связи. Проверьте адрес …/exec и что в развёртывании доступ «Все» (не «только я»)', 'var(--bad)'),
+      30000);
+  });
+
+  btn.addEventListener('click', () => {
+    const name = nameEl.value.replace(/\s+/g, ' ').trim();
+    if(!name){ say('Введите имя', 'var(--bad)'); nameEl.focus(); return; }
+    const bad = urlProblem(SUBMIT_URL);
+    if(bad){ say(bad, 'var(--bad)'); return; }
+
+    btn.disabled = true;
+    say('Отправляем… (первый ответ бывает до 20 с)', '#9aa3b2');
+    const cb = 'sub_' + Math.random().toString(36).slice(2);
+    jsonp(SUBMIT_URL + (SUBMIT_URL.includes('?') ? '&' : '?') +
+      'action=submit' +
+      '&id=' + encodeURIComponent(playerId()) +
+      '&name=' + encodeURIComponent(name) +
+      '&score=' + encodeURIComponent(sc) +
+      '&hits=' + encodeURIComponent(hits) +
+      '&misses=' + encodeURIComponent(misses) +
+      '&callback=' + cb, cb,
+      res => {
+        if(res && res.ok === false){
+          btn.disabled = false;
+          say('Таблица отклонила запись: ' + (res.error || 'ошибка'), 'var(--bad)');
+          return;
+        }
+        storeSet(KEY_SENT, true);
+        nameEl.disabled = true; btn.disabled = true;
+        say('Отправлено', 'var(--acc)');
+      },
+      why => {
+        btn.disabled = false;
+        say(why === 'timeout'
+          ? 'Нет ответа за 30 с. Загляните в таблицу: если строка появилась — всё дошло; если нет — проверьте развёртывание (доступ «Все», адрес …/exec)'
+          : 'Нет связи. Проверьте адрес …/exec и что в развёртывании доступ «Все»', 'var(--bad)');
+      },
+      30000);
+  });
+}
+
+/* ---------- управление ---------- */
+const ARROWS = ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'];
+window.addEventListener('keydown', e => {
+  if(e.target && e.target.tagName === 'INPUT') return;   /* не мешаем вводу пароля */
+  if(ARROWS.includes(e.key)){
+    e.preventDefault();
+    keys.add(e.key);
+  } else if(e.key === 'Shift'){
+    if(!e.repeat) grab();
+  }
+});
+window.addEventListener('keyup', e => { keys.delete(e.key); });
+window.addEventListener('blur', () => keys.clear());
+
+/* ---------- кнопки ---------- */
+btnT.addEventListener('click', () => { if(trainingsLeft() > 0) countdown(() => run('train')); });
+btnS.addEventListener('click', () => { if(!used()) countdown(() => run('attempt')); });
+
+/* ---------- сброс только по паролю ---------- */
+resetBox.addEventListener('click', () => {
+  resetRow.classList.add('show');
+  resetErr.textContent = '';
+  resetPwd.value = '';
+  resetPwd.focus();
+});
+
+function tryReset(){
+  if(resetPwd.value.trim() !== RESET_PWD){
+    resetErr.textContent = 'Неверный пароль';
+    resetPwd.value = '';
+    resetPwd.focus();
+    return;
+  }
+  storeDel(KEY_ATTEMPT);
+  storeDel(KEY_TRAIN);
+  storeDel(KEY_SENT);
+  resetRow.classList.remove('show');
+  resetBox.style.display = 'none';
+  resetPwd.value = '';
+  resetErr.textContent = '';
+  resultBox.classList.remove('show');
+  overlay.classList.add('hidden');
+  overlay.textContent = '';
+  setBusy(false);
+}
+resetDo.addEventListener('click', tryReset);
+resetPwd.addEventListener('keydown', e => { if(e.key === 'Enter') tryReset(); });
+
+/* Если страница открыта по http(s), но адрес таблицы не подставился — говорим об этом сразу */
+(function(){
+  const w = document.getElementById('cfgWarn');
+  if(!w) return;
+  if(location.protocol !== 'file:' && urlProblem(SUBMIT_URL)){
+    w.style.display = 'block';
+    w.textContent = 'Адрес таблицы не определён: ' + urlProblem(SUBMIT_URL) +
+      '. Откройте ' + location.origin + location.pathname + '?diag=1 — там будет видно, что настроить.';
+  }
+})();
+
+/* Инициализация */
+placePlayer();
+setBusy(false);
+if(used() || trainingsUsed() > 0) resetBox.style.display = 'inline';
+</script>
+</body>
+</html>
